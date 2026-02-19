@@ -1,0 +1,50 @@
+{
+  "project_type": "monorepo",
+  "services": {
+    "backend": {
+      "path": "app/backend",
+      "tech_stack": ["python", "django", "drf", "celery", "channels"],
+      "port": 8000,
+      "dev_command": "python manage.py runserver",
+      "test_command": "python manage.py test",
+      "docker_command": "docker-compose up",
+      "entry_point": "manage.py",
+      "python_version": "3.13"
+    },
+    "frontend": {
+      "path": "app/frontend",
+      "tech_stack": ["typescript", "nuxt", "vue", "pinia", "tailwindcss"],
+      "port": 3000,
+      "dev_command": "npm run dev",
+      "test_command": "npm run test",
+      "build_command": "npm run build",
+      "entry_point": "nuxt.config.ts",
+      "node_version": "lts"
+    }
+  },
+  "infrastructure": {
+    "docker": true,
+    "database": "postgresql:14",
+    "cache": "redis:7",
+    "task_queue": "celery",
+    "websockets": "channels"
+  },
+  "conventions": {
+    "linter_python": "ruff",
+    "formatter_python": "black",
+    "linter_js": "eslint",
+    "formatter_js": "prettier",
+    "testing_python": "pytest",
+    "testing_js": "vitest"
+  },
+  "environment_patterns": {
+    "backend": {
+      "file": ".env.sample",
+      "library": "python-decouple"
+    },
+    "frontend": {
+      "file": ".env.example",
+      "library": "nuxt-runtime-config"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  // https://nuxt.com/docs/guide/concepts/typescript
+  "extends": "./.nuxt/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "#base/*": ["./layers/base/*"],
+      "#site/*": ["./layers/site/*"],
+      "#auth/*": ["./layers/auth/*"],
+      "#demo/*": ["./layers/demo/*"],
+      "#base-types/*": ["./layers/base/types/*"],
+      "#base-composables/*": ["./layers/base/composables/*"],
+      "#base-components/*": ["./layers/base/components/*"],
+      "#base-utils/*": ["./layers/base/utils/*"],
+      "#auth-types/*": ["./layers/auth/types/*"],
+      "#auth-stores/*": ["./layers/auth/stores/*"],
+      "#auth-composables/*": ["./layers/auth/composables/*"]
+    }
+  }
+}

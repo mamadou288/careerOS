@@ -1,0 +1,26 @@
+/**
+ * Capacitor Build Configuration
+ *
+ * This file is included from app/build.gradle and applies Capacitor plugin dependencies.
+ * After running 'npx cap sync', Capacitor will update this file with dependencies
+ * for all installed Capacitor plugins.
+ *
+ * DO NOT manually edit Capacitor-managed sections. Instead, add your custom
+ * dependencies directly to app/build.gradle.
+ */
+
+ext {
+    // Capacitor versions (typically managed by Capacitor CLI)
+    capacitorVersion = '7.0.0'
+}
+
+dependencies {
+    // Capacitor push notifications plugin
+    // This is automatically added by Capacitor when the plugin is installed
+    // implementation project(':capacitor-push-notifications')
+}
+
+// Automatically apply Capacitor plugins
+// This section is managed by 'npx cap sync'
+// ==== Capacitor Plugins Start ====
+// ==== Capacitor Plugins End ====

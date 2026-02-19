@@ -1,0 +1,193 @@
+# Monorepo Docker Compose - Django + Nuxt Full Stack
+# Run with: docker-compose up --build
+
+name: monorepo-django-nuxt
+
+services:
+  # ===========================================
+  # DATABASE SERVICES
+  # ===========================================
+  db:
+    image: postgres:14
+    container_name: monorepo_db
+    restart: unless-stopped
+    ports:
+      - "${POSTGRESQL_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRESQL_DBNAME:-monorepo_db}
+      - POSTGRES_USER=${POSTGRESQL_USER:-monorepo_user}
+      - POSTGRES_PASSWORD=${POSTGRESQL_PASSWORD:-monorepo_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Uncomment to use initialization scripts
+      # - ./apps/backend/docker/postgres/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRESQL_USER:-monorepo_user} -d ${POSTGRESQL_DBNAME:-monorepo_db}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - monorepo_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: monorepo_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-monorepo_password}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "redis-cli",
+          "-a",
+          "${REDIS_PASSWORD:-monorepo_password}",
+          "ping",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - monorepo_network
+
+  # ===========================================
+  # BACKEND SERVICES (Django)
+  # ===========================================
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: monorepo_backend
+    restart: unless-stopped
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      # Mount source code for development (remove in production)
+      - ./apps/backend:/app
+      - backend_static:/app/staticfiles
+      - backend_media:/app/media
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      - DEBUG=${DEBUG:-1}
+      - PORT=8000
+      - DJANGO_SETTINGS_MODULE=app.settings
+      # Database configuration (use Docker service names)
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      # Redis configuration (use Docker service names)
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      # Frontend URL for CORS
+      - FRONTEND_URL=http://localhost:${FRONTEND_PORT:-3000}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - monorepo_network
+
+  celery:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: monorepo_celery
+    restart: unless-stopped
+    command: celery -A app worker -l info
+    volumes:
+      - ./apps/backend:/app
+      - backend_media:/app/media
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=app.settings
+      # Database configuration
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      # Redis configuration
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - monorepo_network
+
+  celery-beat:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: monorepo_celery_beat
+    restart: unless-stopped
+    command: celery -A app beat -l info
+    volumes:
+      - ./apps/backend:/app
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=app.settings
+      # Database configuration
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      # Redis configuration
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - monorepo_network
+
+  # ===========================================
+  # FRONTEND SERVICE (Nuxt)
+  # ===========================================
+  frontend:
+    build:
+      context: ./apps/frontend
+      dockerfile: Dockerfile
+    container_name: monorepo_frontend
+    restart: unless-stopped
+    command: npm run dev
+    volumes:
+      # Mount source code for development (remove in production)
+      - ./apps/frontend:/app
+      - /app/node_modules
+      - /app/.nuxt
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      # API backend URL (use Docker service name)
+      - BASE_URL=http://backend:8000/api
+      - NUXT_BASE_URL=http://backend:8000/api
+      # Host to bind to inside container
+      - HOST=0.0.0.0
+    depends_on:
+      - backend
+    networks:
+      - monorepo_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  backend_static:
+  backend_media:
+
+networks:
+  monorepo_network:
+    driver: bridge

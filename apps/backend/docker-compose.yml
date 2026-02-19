@@ -1,0 +1,168 @@
+# Backend-Only Docker Compose - Django Standalone Development
+# ============================================================
+# Use this file for backend-only development without the frontend.
+#
+# Run from apps/backend/ directory:
+#   docker compose up --build
+#
+# For full-stack development with frontend, use the root docker-compose.yml:
+#   docker compose -f ../../docker-compose.yml up --build
+#   (or run from repository root: docker compose up --build)
+#
+# Environment Setup:
+#   Option 1: Copy .env.sample to .env in this directory
+#   Option 2: Copy ../../.env.example to .env and adjust paths
+
+name: django-backend-standalone
+
+services:
+  db:
+    image: postgres:14
+    container_name: backend_db
+    restart: unless-stopped
+    ports:
+      - "${POSTGRESQL_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRESQL_DBNAME:-multi_tenant_db}
+      - POSTGRES_USER=${POSTGRESQL_USER:-multi_tenant_user}
+      - POSTGRES_PASSWORD=${POSTGRESQL_PASSWORD:-multi_tenant_password}
+    volumes:
+      - backend_postgres_data:/var/lib/postgresql/data
+      # Uncomment to use initialization scripts
+      # - ./docker/postgres/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRESQL_USER:-multi_tenant_user} -d ${POSTGRESQL_DBNAME:-multi_tenant_db}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - backend_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: backend_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-multi_tenant_password}
+    volumes:
+      - backend_redis_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "redis-cli",
+          "-a",
+          "${REDIS_PASSWORD:-multi_tenant_password}",
+          "ping",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - backend_network
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend_web
+    restart: unless-stopped
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      # Mount source code for development (remove in production)
+      - .:/app
+      - backend_static_volume:/app/staticfiles
+      - backend_media_volume:/app/media
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      - DEBUG=${DEBUG:-1}
+      - PORT=8000
+      - DJANGO_SETTINGS_MODULE=app.settings
+      # Database configuration
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      # Redis configuration
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend_network
+
+  celery:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend_celery
+    restart: unless-stopped
+    command: celery -A app worker -l info
+    volumes:
+      - .:/app
+      - backend_media_volume:/app/media
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=app.settings
+      # Database configuration
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      # Redis configuration
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend_network
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend_celery_beat
+    restart: unless-stopped
+    command: celery -A app beat -l info
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      - DJANGO_SETTINGS_MODULE=app.settings
+      # Database configuration
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      # Redis configuration
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend_network
+
+volumes:
+  backend_postgres_data:
+  backend_redis_data:
+  backend_static_volume:
+  backend_media_volume:
+
+networks:
+  backend_network:
+    driver: bridge

@@ -1,0 +1,61 @@
+{
+  "files_to_modify": {
+    "backend": ["app/backend/requirements.txt"],
+    "root": [".gitignore"]
+  },
+  "files_to_create": {
+    "root": [
+      "package.json",
+      "docker-compose.yml",
+      "README.md",
+      ".env.example",
+      "Makefile",
+      ".pre-commit-config.yaml",
+      "CONTRIBUTING.md"
+    ],
+    "github": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/backend.yml",
+      ".github/workflows/frontend.yml"
+    ],
+    "docs": [
+      "docs/ARCHITECTURE.md",
+      "docs/DEPLOYMENT.md"
+    ]
+  },
+  "files_to_reference": {
+    "docker_pattern": "app/backend/docker-compose.yml",
+    "env_pattern_backend": "app/backend/.env.sample",
+    "env_pattern_frontend": "app/frontend/.env.example",
+    "nuxt_config": "app/frontend/nuxt.config.ts",
+    "django_settings": "app/backend/app/settings.py",
+    "dockerfile": "app/backend/Dockerfile"
+  },
+  "patterns": {
+    "docker_compose_pattern": "Use health checks, environment interpolation with defaults, named networks, depends_on with conditions, restart: unless-stopped",
+    "environment_config_pattern": "python-decouple with config('VAR', default=X, cast=bool), sensible development defaults",
+    "nuxt_layers_pattern": "Order matters: base -> site -> auth -> demo, each layer self-contained",
+    "service_naming_pattern": "multi_tenant_* prefix for container names"
+  },
+  "existing_implementations": {
+    "celery_config": {
+      "description": "Celery is fully configured in settings.py and docker-compose.yml but missing from requirements.txt",
+      "relevant_files": ["app/backend/app/settings.py", "app/backend/app/celery.py", "app/backend/docker-compose.yml"]
+    },
+    "channels_config": {
+      "description": "Django Channels configured for WebSocket support via ASGI",
+      "relevant_files": ["app/backend/app/settings.py", "app/backend/app/asgi.py", "app/backend/app/redis_config.py"]
+    },
+    "jwt_auth": {
+      "description": "SimpleJWT configured with token blacklist and rotation",
+      "relevant_files": ["app/backend/app/settings.py"]
+    }
+  },
+  "critical_gaps": {
+    "missing_celery_package": "celery[redis] must be added to app/backend/requirements.txt",
+    "no_root_orchestration": "No root package.json, docker-compose.yml, or Makefile for monorepo management",
+    "no_cicd": "No GitHub Actions workflows exist",
+    "no_precommit": "No pre-commit hooks configured",
+    "minimal_gitignore": "Root .gitignore only excludes .auto-claude/"
+  }
+}

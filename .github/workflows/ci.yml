@@ -1,0 +1,420 @@
+# =============================================================================
+# CI Workflow for Django + Nuxt Monorepo
+# =============================================================================
+# This workflow runs linting and tests for both frontend and backend services.
+# It is triggered on push to main/develop and on pull requests.
+#
+# Jobs:
+#   - lint-backend: Runs Python linting with ruff
+#   - lint-frontend: Runs TypeScript type checking and build verification
+#   - test-backend: Runs Django tests with PostgreSQL and Redis
+#   - test-frontend: Runs Vitest unit tests for the frontend
+#   - test-e2e: Runs Playwright E2E tests using Docker Compose
+#   - build-frontend: Builds the Nuxt application
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'apps/**'
+      - 'package.json'
+      - 'docker-compose.yml'
+      - 'docker-compose.e2e.yml'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'apps/**'
+      - 'package.json'
+      - 'docker-compose.yml'
+      - 'docker-compose.e2e.yml'
+      - '.github/workflows/ci.yml'
+
+# Cancel in-progress runs for the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: '3.13'
+  NODE_VERSION: '22'
+
+jobs:
+  # ===========================================================================
+  # Backend Linting
+  # ===========================================================================
+  lint-backend:
+    name: Lint Backend (Python)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: apps/backend/requirements.txt
+
+      - name: Install linting tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff
+
+      - name: Run Ruff linter
+        run: ruff check .
+
+      - name: Run Ruff formatter check
+        run: ruff format --check .
+
+  # ===========================================================================
+  # Frontend Linting and Type Checking
+  # ===========================================================================
+  lint-frontend:
+    name: Lint Frontend (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Nuxt prepare
+        run: npx nuxt prepare
+
+      # Type checking would go here if nuxt-typed-router or similar is configured
+      # - name: Run TypeScript type check
+      #   run: npx vue-tsc --noEmit
+
+  # ===========================================================================
+  # Backend Tests
+  # ===========================================================================
+  test-backend:
+    name: Test Backend (Django)
+    runs-on: ubuntu-latest
+    needs: lint-backend
+    defaults:
+      run:
+        working-directory: apps/backend
+
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Database configuration
+      POSTGRESQL_HOST: localhost
+      POSTGRESQL_PORT: 5432
+      POSTGRESQL_DBNAME: test_db
+      POSTGRESQL_USER: postgres
+      POSTGRESQL_PASSWORD: postgres
+      # Redis configuration
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ''
+      # Django configuration
+      DEBUG: 'True'
+      ENVIRONMENT: 'testing'
+      SECRET_KEY: 'test-secret-key-for-ci-only-do-not-use-in-production'
+      FRONTEND_URL: 'http://localhost:3000'
+      ALLOWED_HOSTS: 'localhost,127.0.0.1'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: apps/backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Django system checks
+        run: python manage.py check
+
+      - name: Run migrations
+        run: python manage.py migrate --no-input
+
+      - name: Run tests
+        run: python manage.py test --verbosity=2
+
+  # ===========================================================================
+  # Frontend Tests
+  # ===========================================================================
+  test-frontend:
+    name: Test Frontend (Vitest)
+    runs-on: ubuntu-latest
+    needs: lint-frontend
+    defaults:
+      run:
+        working-directory: apps/frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Nuxt prepare
+        run: npx nuxt prepare
+
+      - name: Run tests with coverage
+        run: npm run test:coverage -- --run
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage-report
+          path: apps/frontend/coverage/
+          retention-days: 14
+
+  # ===========================================================================
+  # End-to-End Tests (Docker Compose + Playwright)
+  # ===========================================================================
+  test-e2e:
+    name: E2E Tests (Docker Compose + Playwright)
+    runs-on: ubuntu-latest
+    needs: [lint-frontend, lint-backend]
+
+    env:
+      CI: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: apps/frontend
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: apps/frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Start E2E test environment
+        run: |
+          docker compose -f docker-compose.e2e.yml up -d --build
+          echo "Waiting for services to be healthy..."
+
+      - name: Wait for backend to be healthy
+        run: |
+          echo "Waiting for backend service..."
+          timeout 120 bash -c 'until curl -sf http://localhost:8001/api/schema/ > /dev/null 2>&1; do sleep 2; done'
+          echo "Backend is healthy!"
+
+      - name: Wait for frontend to be healthy
+        run: |
+          echo "Waiting for frontend service..."
+          timeout 180 bash -c 'until curl -sf http://localhost:3000 > /dev/null 2>&1; do sleep 2; done'
+          echo "Frontend is healthy!"
+
+      - name: Wait for MailHog to be healthy
+        run: |
+          echo "Waiting for MailHog service..."
+          timeout 60 bash -c 'until curl -sf http://localhost:8025/api/v2/messages > /dev/null 2>&1; do sleep 2; done'
+          echo "MailHog is healthy!"
+
+      - name: Show Docker service status
+        run: docker compose -f docker-compose.e2e.yml ps
+
+      - name: Run E2E tests
+        working-directory: apps/frontend
+        env:
+          # Override the BASE_URL to use localhost (host machine connecting to containers)
+          BASE_URL: http://localhost:8001/api
+          NUXT_BASE_URL: http://localhost:8001/api
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+          MAILHOG_URL: http://localhost:8025
+        run: npx playwright test --reporter=github,html
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/frontend/playwright-report/
+          retention-days: 7
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: apps/frontend/test-results/
+          retention-days: 7
+
+      - name: Show Docker logs on failure
+        if: failure()
+        run: |
+          echo "=== Backend logs ==="
+          docker compose -f docker-compose.e2e.yml logs backend --tail=100
+          echo "=== Frontend logs ==="
+          docker compose -f docker-compose.e2e.yml logs frontend --tail=100
+          echo "=== Database logs ==="
+          docker compose -f docker-compose.e2e.yml logs db --tail=50
+
+      - name: Stop E2E test environment
+        if: always()
+        run: |
+          docker compose -f docker-compose.e2e.yml down -v
+          echo "E2E test environment stopped and cleaned up"
+
+  # ===========================================================================
+  # Frontend Build
+  # ===========================================================================
+  build-frontend:
+    name: Build Frontend (Nuxt)
+    runs-on: ubuntu-latest
+    needs: lint-frontend
+    defaults:
+      run:
+        working-directory: apps/frontend
+
+    env:
+      # Frontend environment variables for build
+      BASE_URL: 'http://localhost:8000/api'
+      NUXT_BASE_URL: 'http://localhost:8000/api'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Nuxt application
+        run: npm run build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuxt-build
+          path: apps/frontend/.output
+          retention-days: 7
+
+  # ===========================================================================
+  # Docker Compose Validation
+  # ===========================================================================
+  validate-docker:
+    name: Validate Docker Compose
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Validate docker-compose.e2e.yml
+        run: docker compose -f docker-compose.e2e.yml config --quiet
+
+      - name: Validate backend docker-compose.yml
+        run: docker compose -f apps/backend/docker-compose.yml config --quiet
+
+  # ===========================================================================
+  # All Checks Passed
+  # ===========================================================================
+  ci-success:
+    name: CI Success
+    runs-on: ubuntu-latest
+    needs:
+      - test-backend
+      - test-frontend
+      - test-e2e
+      - build-frontend
+      - validate-docker
+    if: always()
+
+    steps:
+      - name: Check all jobs passed
+        run: |
+          if [[ "${{ needs.test-backend.result }}" == "success" && \
+                "${{ needs.test-frontend.result }}" == "success" && \
+                "${{ needs.test-e2e.result }}" == "success" && \
+                "${{ needs.build-frontend.result }}" == "success" && \
+                "${{ needs.validate-docker.result }}" == "success" ]]; then
+            echo "All CI checks passed!"
+            exit 0
+          else
+            echo "Some CI checks failed:"
+            echo "  - test-backend: ${{ needs.test-backend.result }}"
+            echo "  - test-frontend: ${{ needs.test-frontend.result }}"
+            echo "  - test-e2e: ${{ needs.test-e2e.result }}"
+            echo "  - build-frontend: ${{ needs.build-frontend.result }}"
+            echo "  - validate-docker: ${{ needs.validate-docker.result }}"
+            exit 1
+          fi

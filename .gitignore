@@ -1,0 +1,203 @@
+# Auto-Claude working files (keep this at top)
+.auto-claude/
+.auto-claude-status
+.claude_settings.json
+.worktrees/
+
+# =============================================================================
+# Python / Django
+# =============================================================================
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+.Python
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+nosetests.xml
+coverage.xml
+*,cover
+.hypothesis/
+.pytest_cache/
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff
+*.log
+local_settings.py
+db.sqlite3
+static_cdn/
+media/*
+!media/.gitkeep
+
+# Celery
+celerybeat-schedule
+celerybeat-schedule-*
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+target/
+
+# IPython / Jupyter Notebook
+.ipynb_checkpoints
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# =============================================================================
+# Node.js / Nuxt
+# =============================================================================
+
+# Dependencies
+node_modules/
+
+# Nuxt dev/build outputs
+.nuxt/
+.output/
+.data/
+.nitro/
+dist/
+
+# Package manager files
+.pnpm-store/
+.yarn/
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# =============================================================================
+# Environment Files
+# =============================================================================
+
+.env
+.env.*
+!.env.example
+!.env.e2e
+.secret.txt
+
+# =============================================================================
+# IDE / Editor Settings
+# =============================================================================
+
+.vscode/
+.idea/
+.cursor/
+.fleet/
+*.swp
+*.swo
+*~
+
+# =============================================================================
+# OS Generated Files
+# =============================================================================
+
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# =============================================================================
+# Logs
+# =============================================================================
+
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =============================================================================
+# Cache
+# =============================================================================
+
+.cache/
+*.cache
+
+# =============================================================================
+# Docker
+# =============================================================================
+
+# PostgreSQL/database data directories
+docker/*/data/
+
+# =============================================================================
+# Testing
+# =============================================================================
+
+# Coverage reports
+coverage/
+*.lcov
+
+# =============================================================================
+# Misc
+# =============================================================================
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Archives
+*.tar.gz
+*.zip
+*.rar

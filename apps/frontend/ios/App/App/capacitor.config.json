@@ -1,0 +1,7 @@
+{
+  "appId": "com.yourcompany.nuxtapp",
+  "appName": "Nuxt App",
+  "webDir": "public",
+  "bundledWebRuntime": false,
+  "plugins": {}
+}

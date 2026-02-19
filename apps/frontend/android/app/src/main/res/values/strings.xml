@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  String resources for Android app
+  These values should match capacitor.config.ts appName
+-->
+<resources>
+    <string name="app_name">Nuxt Mobile App</string>
+    <string name="title_activity_main">Nuxt Mobile App</string>
+    <string name="package_name">com.yourcompany.nuxtapp</string>
+    <string name="custom_url_scheme">com.yourcompany.nuxtapp</string>
+</resources>

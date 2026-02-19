@@ -1,0 +1,62 @@
+{
+  "_comment": [
+    "===========================================================================",
+    "PLACEHOLDER - REPLACE WITH YOUR FIREBASE CONFIGURATION",
+    "===========================================================================",
+    "",
+    "This is a placeholder google-services.json file. You MUST replace it with",
+    "your actual Firebase configuration file for push notifications to work.",
+    "",
+    "HOW TO GET YOUR google-services.json:",
+    "",
+    "1. Go to Firebase Console: https://console.firebase.google.com",
+    "2. Create a new project or select an existing one",
+    "3. Click 'Add app' and select Android",
+    "4. Enter your Android package name: com.yourcompany.nuxtapp",
+    "   (This must match applicationId in build.gradle)",
+    "5. Enter an app nickname (optional)",
+    "6. Enter SHA-1 signing certificate (required for some Firebase features)",
+    "   - Get it by running: ./gradlew signingReport",
+    "7. Click 'Register app'",
+    "8. Download 'google-services.json' and replace this file",
+    "",
+    "IMPORTANT SECURITY NOTE:",
+    "- NEVER commit your real google-services.json to public repositories",
+    "- Add 'google-services.json' to .gitignore for production apps",
+    "- Use environment-specific configs for staging/production",
+    "",
+    "For FCM (Firebase Cloud Messaging) setup:",
+    "1. In Firebase Console, go to Project Settings > Cloud Messaging",
+    "2. Enable Firebase Cloud Messaging API (V1)",
+    "3. For server-side notifications, download the service account key",
+    "   (Project Settings > Service accounts > Generate new private key)",
+    "==========================================================================="
+  ],
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "your-firebase-project-id",
+    "storage_bucket": "your-firebase-project-id.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.yourcompany.nuxtapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSy00000000000000000000000000000000000"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

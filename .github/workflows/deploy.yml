@@ -1,0 +1,399 @@
+# =============================================================================
+# Deploy Workflow Template for Django + Nuxt Monorepo
+# =============================================================================
+# This workflow provides a template for deploying the application to various
+# environments. It is triggered manually or on releases.
+#
+# CUSTOMIZATION REQUIRED:
+#   This is a template workflow. You must configure the deployment steps
+#   based on your hosting provider (AWS, GCP, Azure, Vercel, Railway, etc.)
+#
+# Jobs:
+#   - deploy-backend: Deploy Django application
+#   - deploy-frontend: Deploy Nuxt application
+#   - notify: Send deployment notifications
+# =============================================================================
+
+name: Deploy
+
+on:
+  # Manual trigger with environment selection
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      deploy_backend:
+        description: 'Deploy backend'
+        required: true
+        type: boolean
+        default: true
+      deploy_frontend:
+        description: 'Deploy frontend'
+        required: true
+        type: boolean
+        default: true
+
+  # Automatic deployment on releases
+  release:
+    types: [published]
+
+# Cancel in-progress deployments for the same environment
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'production' }}
+  cancel-in-progress: false  # Don't cancel deployments
+
+env:
+  PYTHON_VERSION: '3.13'
+  NODE_VERSION: '22'
+  # Add your registry/deployment URLs here
+  # DOCKER_REGISTRY: 'your-registry.io'
+  # AWS_REGION: 'us-east-1'
+
+jobs:
+  # ===========================================================================
+  # Determine Deployment Configuration
+  # ===========================================================================
+  prepare:
+    name: Prepare Deployment
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.config.outputs.environment }}
+      deploy_backend: ${{ steps.config.outputs.deploy_backend }}
+      deploy_frontend: ${{ steps.config.outputs.deploy_frontend }}
+      version: ${{ steps.config.outputs.version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Determine deployment configuration
+        id: config
+        run: |
+          # Determine environment
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            echo "environment=production" >> $GITHUB_OUTPUT
+            echo "deploy_backend=true" >> $GITHUB_OUTPUT
+            echo "deploy_frontend=true" >> $GITHUB_OUTPUT
+            echo "version=${{ github.event.release.tag_name }}" >> $GITHUB_OUTPUT
+          else
+            echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+            echo "deploy_backend=${{ github.event.inputs.deploy_backend }}" >> $GITHUB_OUTPUT
+            echo "deploy_frontend=${{ github.event.inputs.deploy_frontend }}" >> $GITHUB_OUTPUT
+            echo "version=${{ github.sha }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Print deployment info
+        run: |
+          echo "🚀 Deployment Configuration:"
+          echo "  Environment: ${{ steps.config.outputs.environment }}"
+          echo "  Version: ${{ steps.config.outputs.version }}"
+          echo "  Deploy Backend: ${{ steps.config.outputs.deploy_backend }}"
+          echo "  Deploy Frontend: ${{ steps.config.outputs.deploy_frontend }}"
+
+  # ===========================================================================
+  # Deploy Backend (Django)
+  # ===========================================================================
+  deploy-backend:
+    name: Deploy Backend
+    runs-on: ubuntu-latest
+    needs: prepare
+    if: needs.prepare.outputs.deploy_backend == 'true'
+    environment: ${{ needs.prepare.outputs.environment }}
+    defaults:
+      run:
+        working-directory: apps/backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: apps/backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # =========================================================================
+      # CUSTOMIZE: Docker Build & Push
+      # =========================================================================
+      # Uncomment and configure for Docker-based deployments
+      #
+      # - name: Set up Docker Buildx
+      #   uses: docker/setup-buildx-action@v3
+      #
+      # - name: Login to Container Registry
+      #   uses: docker/login-action@v3
+      #   with:
+      #     registry: ${{ env.DOCKER_REGISTRY }}
+      #     username: ${{ secrets.REGISTRY_USERNAME }}
+      #     password: ${{ secrets.REGISTRY_PASSWORD }}
+      #
+      # - name: Build and push Docker image
+      #   uses: docker/build-push-action@v5
+      #   with:
+      #     context: apps/backend
+      #     push: true
+      #     tags: |
+      #       ${{ env.DOCKER_REGISTRY }}/backend:${{ needs.prepare.outputs.version }}
+      #       ${{ env.DOCKER_REGISTRY }}/backend:latest
+      #     cache-from: type=gha
+      #     cache-to: type=gha,mode=max
+
+      # =========================================================================
+      # CUSTOMIZE: AWS Deployment
+      # =========================================================================
+      # Uncomment and configure for AWS deployments (ECS, EB, EC2)
+      #
+      # - name: Configure AWS credentials
+      #   uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      #     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      #     aws-region: ${{ env.AWS_REGION }}
+      #
+      # - name: Deploy to ECS
+      #   run: |
+      #     aws ecs update-service \
+      #       --cluster my-cluster \
+      #       --service backend-service \
+      #       --force-new-deployment
+
+      # =========================================================================
+      # CUSTOMIZE: Railway Deployment
+      # =========================================================================
+      # Uncomment for Railway deployments
+      #
+      # - name: Install Railway CLI
+      #   run: npm install -g @railway/cli
+      #
+      # - name: Deploy to Railway
+      #   env:
+      #     RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      #   run: railway up --service backend
+
+      - name: Deployment placeholder
+        run: |
+          echo "⚠️  Backend deployment step is a placeholder"
+          echo "Configure your deployment provider in this workflow file"
+          echo ""
+          echo "Version: ${{ needs.prepare.outputs.version }}"
+          echo "Environment: ${{ needs.prepare.outputs.environment }}"
+
+  # ===========================================================================
+  # Deploy Frontend (Nuxt)
+  # ===========================================================================
+  deploy-frontend:
+    name: Deploy Frontend
+    runs-on: ubuntu-latest
+    needs: prepare
+    if: needs.prepare.outputs.deploy_frontend == 'true'
+    environment: ${{ needs.prepare.outputs.environment }}
+    defaults:
+      run:
+        working-directory: apps/frontend
+
+    env:
+      # Configure API URL based on environment
+      BASE_URL: ${{ needs.prepare.outputs.environment == 'production' && 'https://api.example.com' || 'https://staging-api.example.com' }}
+      NUXT_BASE_URL: ${{ needs.prepare.outputs.environment == 'production' && 'https://api.example.com' || 'https://staging-api.example.com' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Nuxt application
+        run: npm run build
+
+      # =========================================================================
+      # CUSTOMIZE: Vercel Deployment
+      # =========================================================================
+      # Uncomment for Vercel deployments
+      #
+      # - name: Install Vercel CLI
+      #   run: npm install -g vercel
+      #
+      # - name: Deploy to Vercel
+      #   env:
+      #     VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      #     VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      #     VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      #   run: |
+      #     if [[ "${{ needs.prepare.outputs.environment }}" == "production" ]]; then
+      #       vercel --prod --token=$VERCEL_TOKEN
+      #     else
+      #       vercel --token=$VERCEL_TOKEN
+      #     fi
+
+      # =========================================================================
+      # CUSTOMIZE: Netlify Deployment
+      # =========================================================================
+      # Uncomment for Netlify deployments
+      #
+      # - name: Deploy to Netlify
+      #   uses: nwtgck/actions-netlify@v2
+      #   with:
+      #     publish-dir: '.output/public'
+      #     production-branch: main
+      #     github-token: ${{ secrets.GITHUB_TOKEN }}
+      #     deploy-message: "Deploy from GitHub Actions"
+      #   env:
+      #     NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      #     NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+
+      # =========================================================================
+      # CUSTOMIZE: AWS S3/CloudFront Deployment
+      # =========================================================================
+      # Uncomment for AWS S3 + CloudFront deployments
+      #
+      # - name: Configure AWS credentials
+      #   uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      #     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      #     aws-region: ${{ env.AWS_REGION }}
+      #
+      # - name: Deploy to S3
+      #   run: aws s3 sync .output/public s3://${{ secrets.S3_BUCKET }} --delete
+      #
+      # - name: Invalidate CloudFront cache
+      #   run: |
+      #     aws cloudfront create-invalidation \
+      #       --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+      #       --paths "/*"
+
+      # =========================================================================
+      # CUSTOMIZE: Docker Build & Push
+      # =========================================================================
+      # Uncomment for Docker-based deployments
+      #
+      # - name: Set up Docker Buildx
+      #   uses: docker/setup-buildx-action@v3
+      #
+      # - name: Login to Container Registry
+      #   uses: docker/login-action@v3
+      #   with:
+      #     registry: ${{ env.DOCKER_REGISTRY }}
+      #     username: ${{ secrets.REGISTRY_USERNAME }}
+      #     password: ${{ secrets.REGISTRY_PASSWORD }}
+      #
+      # - name: Build and push Docker image
+      #   uses: docker/build-push-action@v5
+      #   with:
+      #     context: apps/frontend
+      #     push: true
+      #     tags: |
+      #       ${{ env.DOCKER_REGISTRY }}/frontend:${{ needs.prepare.outputs.version }}
+      #       ${{ env.DOCKER_REGISTRY }}/frontend:latest
+      #     cache-from: type=gha
+      #     cache-to: type=gha,mode=max
+
+      - name: Deployment placeholder
+        run: |
+          echo "⚠️  Frontend deployment step is a placeholder"
+          echo "Configure your deployment provider in this workflow file"
+          echo ""
+          echo "Version: ${{ needs.prepare.outputs.version }}"
+          echo "Environment: ${{ needs.prepare.outputs.environment }}"
+          echo "Build output location: .output/"
+
+  # ===========================================================================
+  # Post-Deployment Tasks
+  # ===========================================================================
+  post-deploy:
+    name: Post-Deployment
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+      - deploy-backend
+      - deploy-frontend
+    if: always() && !cancelled()
+
+    steps:
+      - name: Check deployment status
+        id: status
+        run: |
+          backend_status="${{ needs.deploy-backend.result }}"
+          frontend_status="${{ needs.deploy-frontend.result }}"
+
+          # Handle skipped jobs
+          if [[ "$backend_status" == "skipped" ]]; then
+            backend_status="skipped"
+          fi
+          if [[ "$frontend_status" == "skipped" ]]; then
+            frontend_status="skipped"
+          fi
+
+          echo "backend_status=$backend_status" >> $GITHUB_OUTPUT
+          echo "frontend_status=$frontend_status" >> $GITHUB_OUTPUT
+
+          # Determine overall status
+          if [[ "$backend_status" == "failure" || "$frontend_status" == "failure" ]]; then
+            echo "overall_status=failure" >> $GITHUB_OUTPUT
+          elif [[ "$backend_status" == "success" || "$frontend_status" == "success" ]]; then
+            echo "overall_status=success" >> $GITHUB_OUTPUT
+          else
+            echo "overall_status=skipped" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Print deployment summary
+        run: |
+          echo "📋 Deployment Summary"
+          echo "====================="
+          echo "Environment: ${{ needs.prepare.outputs.environment }}"
+          echo "Version: ${{ needs.prepare.outputs.version }}"
+          echo ""
+          echo "Results:"
+          echo "  Backend: ${{ steps.status.outputs.backend_status }}"
+          echo "  Frontend: ${{ steps.status.outputs.frontend_status }}"
+          echo "  Overall: ${{ steps.status.outputs.overall_status }}"
+
+      # =========================================================================
+      # CUSTOMIZE: Slack Notification
+      # =========================================================================
+      # Uncomment to send Slack notifications
+      #
+      # - name: Send Slack notification
+      #   uses: slackapi/slack-github-action@v1
+      #   with:
+      #     payload: |
+      #       {
+      #         "text": "Deployment ${{ steps.status.outputs.overall_status }}: ${{ needs.prepare.outputs.environment }}",
+      #         "blocks": [
+      #           {
+      #             "type": "section",
+      #             "text": {
+      #               "type": "mrkdwn",
+      #               "text": "*Deployment to ${{ needs.prepare.outputs.environment }}*\n*Status:* ${{ steps.status.outputs.overall_status }}\n*Version:* ${{ needs.prepare.outputs.version }}"
+      #             }
+      #           }
+      #         ]
+      #       }
+      #   env:
+      #     SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      #     SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+
+      - name: Fail if deployment failed
+        if: steps.status.outputs.overall_status == 'failure'
+        run: exit 1

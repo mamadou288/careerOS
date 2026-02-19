@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  /* White-label theme colors using CSS custom properties
+   * These reference the --color-* variables set dynamically by the theme system
+   * Use as: bg-theme-primary, text-theme-secondary, etc.
+   */
+  --color-theme-primary: var(--color-primary, #3b82f6);
+  --color-theme-secondary: var(--color-secondary, #10b981);
+  --color-theme-accent: var(--color-accent, #8b5cf6);
+  --color-theme-background: var(--color-background, #ffffff);
+  --color-theme-text: var(--color-text, #1f2937);
+
+  /* White-label font families using CSS custom properties
+   * Use as: font-theme-sans, font-theme-heading
+   */
+  --font-theme-sans: var(--font-family, "Inter", system-ui, -apple-system, sans-serif);
+  --font-theme-heading: var(--font-family-heading, "Inter", system-ui, -apple-system, sans-serif);
+
+  /* Legacy test color - can be removed when no longer needed */
+  --color-redtest-50: #fdf3f3;
+  --color-redtest-100: #fce4e4;
+  --color-redtest-200: #fbcdcd;
+  --color-redtest-300: #f6abab;
+  --color-redtest-400: #f29191;
+  --color-redtest-500: #e44f4f;
+  --color-redtest-600: #d03232;
+  --color-redtest-700: #af2626;
+  --color-redtest-800: #912323;
+  --color-redtest-900: #792323;
+  --color-redtest-950: #410e0e;
+}
+
+/* Styles globaux pour les interactions utilisateur */
+button:not(:disabled),
+[role="button"]:not(:disabled),
+a:not([disabled]),
+select:not(:disabled),
+.cursor-pointer {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"]:disabled,
+a[disabled],
+select:disabled {
+  cursor: not-allowed;
+}

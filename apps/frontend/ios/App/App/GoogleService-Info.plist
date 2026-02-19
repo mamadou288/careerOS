@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  GoogleService-Info.plist - Firebase Configuration for iOS
+
+  IMPORTANT: This is a PLACEHOLDER file. You MUST replace it with the real
+  GoogleService-Info.plist downloaded from Firebase Console.
+
+  Steps to get the real file:
+  1. Go to https://console.firebase.google.com
+  2. Select your project (or create a new one)
+  3. Click "Add app" and select iOS
+  4. Register your iOS app with bundle ID: com.yourcompany.nuxtapp
+  5. Download the GoogleService-Info.plist file
+  6. Replace this file with the downloaded one
+
+  For APNs (Apple Push Notifications) to work:
+  1. Create an APNs key in Apple Developer Portal (https://developer.apple.com)
+     - Go to Certificates, Identifiers & Profiles > Keys
+     - Create a new key with Apple Push Notifications service (APNs) enabled
+     - Download the .p8 key file and note the Key ID
+  2. Upload the APNs key to Firebase Console
+     - Go to Project Settings > Cloud Messaging
+     - Under "Apple app configuration", upload your APNs authentication key
+     - Enter your Key ID and Team ID
+
+  DO NOT commit the real GoogleService-Info.plist with actual API keys to version control.
+  Add it to .gitignore and use secure methods to distribute to team members.
+-->
+<plist version="1.0">
+<dict>
+    <key>CLIENT_ID</key>
+    <string>REPLACE_WITH_REAL_CLIENT_ID.apps.googleusercontent.com</string>
+    <key>REVERSED_CLIENT_ID</key>
+    <string>com.googleusercontent.apps.REPLACE_WITH_REAL_CLIENT_ID</string>
+    <key>API_KEY</key>
+    <string>REPLACE_WITH_REAL_API_KEY</string>
+    <key>GCM_SENDER_ID</key>
+    <string>REPLACE_WITH_REAL_GCM_SENDER_ID</string>
+    <key>PLIST_VERSION</key>
+    <string>1</string>
+    <key>BUNDLE_ID</key>
+    <string>com.yourcompany.nuxtapp</string>
+    <key>PROJECT_ID</key>
+    <string>REPLACE_WITH_REAL_PROJECT_ID</string>
+    <key>STORAGE_BUCKET</key>
+    <string>REPLACE_WITH_REAL_PROJECT_ID.appspot.com</string>
+    <key>IS_ADS_ENABLED</key>
+    <false/>
+    <key>IS_ANALYTICS_ENABLED</key>
+    <false/>
+    <key>IS_APPINVITE_ENABLED</key>
+    <true/>
+    <key>IS_GCM_ENABLED</key>
+    <true/>
+    <key>IS_SIGNIN_ENABLED</key>
+    <true/>
+    <key>GOOGLE_APP_ID</key>
+    <string>1:REPLACE_WITH_REAL_GCM_SENDER_ID:ios:REPLACE_WITH_REAL_APP_HASH</string>
+</dict>
+</plist>

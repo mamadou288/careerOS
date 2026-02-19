@@ -1,0 +1,514 @@
+# Project Rules - Nuxt Frontend Template
+
+## Tech Stack
+- **Nuxt**: v4.x
+- **Nuxt UI**: v4.x (with Reka UI)
+- **Tailwind CSS**: v4.x (CSS-first configuration)
+- **Vue**: 3.x (Composition API)
+- **TypeScript**: Strict configuration
+- **Pinia**: State management with persistence
+
+## Component Architecture
+
+### Component Usage Priority
+
+1. **ALWAYS use CD components first** (`@CD/*` or `components/CD/`)
+   - `<CDButton>` instead of `<UButton>` for custom buttons
+   - `<CDInput>` instead of `<UInput>` for custom inputs
+   - `<CDSelect>` instead of `<USelect>` for custom selects
+   - `<CDTimePicker>` for time pickers
+   - `<CDDatePicker>` for date pickers
+   - `<CDToast>` for notifications (via `useCustomToast`)
+
+2. **Use Nuxt UI v4** only for:
+   - Components not customized in CD/
+   - Layout components (`<UApp>`, `<UContainer>`, etc.)
+   - Complex non-wrapped components (modals, dropdowns, etc.)
+
+3. **Nuxt UI v4 Component Naming**:
+   - `UFormField` (NOT `UFormGroup` - renamed in v4)
+   - `UFieldGroup` (NOT `UButtonGroup` - renamed in v4)
+   - `USeparator` (NOT `UDivider` - renamed in v4)
+   - `UDropdownMenu` (NOT `UDropdown` - renamed in v4)
+
+### Color Configuration (app.config.ts)
+
+**IMPORTANT**: Semantic colors must be defined in `app.config.ts`:
+
+```typescript
+export default defineAppConfig({
+  ui: {
+    colors: {
+      primary: "redtest",    // Or any Tailwind color
+      neutral: "slate",
+      secondary: "blue",
+      success: "green",
+      info: "sky",
+      warning: "amber",
+      error: "red",
+    }
+  }
+})
+```
+
+**Available colors for components**:
+- `primary`, `neutral`, `secondary`, `success`, `info`, `warning`, `error`
+- ❌ DO NOT use: `white`, `gray`, `black` (not supported in v4)
+
+## Layers Architecture
+
+**IMPORTANT**: This project uses a **modular layers architecture** to organize code by business domain rather than by file type.
+
+### Why layers?
+
+✅ **Benefits**:
+- Organization by business domain (blog, shop, auth, etc.)
+- Self-contained code in each layer
+- Facilitates enabling/disabling features
+- Better separation of concerns
+- Reduces Git conflicts by grouping changes
+- Simplifies evolution and maintenance
+
+### Project Structure with Layers
+
+```
+template-frontend-nuxt/
+├── layers/                    # 🎯 All project layers
+│   ├── base/                  # Base layer (infrastructure)
+│   │   ├── components/CD/     # Custom Design components (CDButton, CDInput, etc.)
+│   │   ├── composables/       # Reusable composables (useCustomToast, etc.)
+│   │   ├── stores/            # Pinia stores (auth, etc.)
+│   │   ├── plugins/           # Nuxt plugins (apiData, etc.)
+│   │   ├── types/             # Common TypeScript types
+│   │   ├── utils/             # Utility functions
+│   │   ├── nuxt.config.ts     # Base layer configuration
+│   │   └── README.md          # Layer documentation
+│   │
+│   ├── site/                  # Site layer (basic site structure)
+│   │   ├── components/Site/   # Navigation components (Navbar, Sidebar, etc.)
+│   │   ├── layouts/           # Layouts (default.vue, etc.)
+│   │   ├── composables/       # Site-specific composables
+│   │   ├── nuxt.config.ts     # Site layer configuration
+│   │   └── README.md          # Layer documentation
+│   │
+│   └── demo/                  # Example layer (business domain)
+│       ├── components/Demo/   # Domain-specific components
+│       ├── pages/             # Domain pages
+│       ├── nuxt.config.ts     # Layer configuration
+│       └── README.md          # Layer documentation
+│
+├── components/                # Root components (non-layer globals)
+├── composables/               # Root composables
+├── pages/                     # Root pages
+├── assets/                    # Global assets
+├── public/                    # Static files
+├── nuxt.config.ts            # Root configuration (with extends)
+└── app.config.ts             # App configuration
+```
+
+### Layer Organization Rules
+
+#### 1. BASE Layer (layers/base/)
+
+**Contains**:
+- ✅ CD components reusable throughout the app
+- ✅ Generic composables (toast, formatting, etc.)
+- ✅ Pinia stores (auth, etc.)
+- ✅ Nuxt plugins (apiData, etc.)
+- ✅ Shared TypeScript types
+- ✅ Global utilities
+- ✅ Base UI/theme configuration
+
+**Does NOT contain**:
+- ❌ Specific business logic
+- ❌ Components used in only one domain
+- ❌ Pages
+- ❌ Business layouts (use site layer for global layouts)
+
+**Rule**: The base layer must not depend on any other layer.
+
+#### 2. SITE Layer (layers/site/)
+
+**Contains**:
+- ✅ Global layouts (default.vue, etc.)
+- ✅ Navigation components (Navbar, Sidebar, Footer, etc.)
+- ✅ Site-specific composables
+- ✅ Specific configuration
+
+**Does NOT contain**:
+- ❌ Generic UI components (put in base)
+- ❌ Business logic (put in business layers)
+- ❌ Pages (except global pages like 404 error)
+
+**Rule**: The site layer depends on the base layer. Business layers can depend on the site layer for layouts.
+
+#### 3. BUSINESS Layers (layers/demo/, layers/blog/, etc.)
+
+**Contains**:
+- ✅ Domain-specific components
+- ✅ Domain pages
+- ✅ Domain composables
+- ✅ Domain-specific types
+- ✅ Specific configuration
+
+**Does NOT contain**:
+- ❌ Generic UI components (put in base)
+- ❌ Global utilities (put in base)
+- ❌ Dependencies on other business layers
+
+**Rule**: A business layer can depend on base and site layers, but not on other business layers.
+
+### Creating a New Layer
+
+#### 1. Create the Structure
+
+```bash
+# PowerShell
+New-Item -ItemType Directory -Force -Path "layers\my-feature\components", "layers\my-feature\pages", "layers\my-feature\composables"
+```
+
+#### 2. Create the Layer Configuration
+
+```typescript
+// layers/my-feature/nuxt.config.ts
+
+/**
+ * My Feature Layer - Configuration
+ *
+ * Description: [Describe the business domain]
+ * Features: [List main features]
+ * IMPORTANT: If you use CD components or layouts, extend the necessary layers
+ */
+export default defineNuxtConfig({
+  // 🔗 Dependencies: extends base layer (and optionally site)
+  extends: ['../base', '../site'],
+
+  // 🧩 Component configuration
+  components: {
+    dirs: [{ path: "components", pathPrefix: true }],
+    // pathPrefix: true uses the folder name as prefix
+    // Ex: components/MyFeature/Card.vue → <MyFeatureCard />
+  },
+
+  // 📥 Auto-imports for composables and utils (optional)
+  imports: {
+    dirs: ["composables", "utils"],
+  },
+});
+```
+
+#### 3. Add to Root Configuration
+
+```typescript
+// nuxt.config.ts
+export default defineNuxtConfig({
+  extends: [
+    './layers/base',       // Always first (CD components, stores, plugins)
+    './layers/site',       // Second (layouts, navigation)
+    './layers/demo',       // Business layers next
+    './layers/my-feature', // ← New layer
+  ],
+});
+```
+
+#### 4. Document the Layer
+
+Create a `README.md` in the layer explaining:
+- Layer purpose
+- File structure
+- Dependencies
+- Usage examples
+
+### Layer Best Practices
+
+#### ✅ DO
+
+1. **Organize by business domain**:
+   ```
+   layers/blog/         # Everything blog-related
+   layers/shop/         # Everything shop-related
+   layers/auth/         # Everything authentication-related
+   ```
+
+2. **One layer = one responsibility**:
+   - Each layer should have a clear and unique objective
+   - If a layer does too much, split it
+
+3. **Use CD components from the base layer**:
+   ```vue
+   <!-- In any layer -->
+   <template>
+     <CDButton label="Save" />  <!-- ✅ -->
+     <UButton label="Save" />   <!-- ❌ Use CD first -->
+   </template>
+   ```
+
+4. **Name components explicitly**:
+   ```
+   layers/blog/components/BlogCard.vue       ✅
+   layers/blog/components/Card.vue           ❌ (too generic)
+   ```
+
+5. **Document each layer** with a README.md
+
+6. **Enable/disable layers based on environment**:
+   ```typescript
+   const isDev = process.env.NODE_ENV === 'development';
+
+   extends: [
+     './layers/base',
+     isDev && './layers/demo',  // Disabled in production
+   ].filter(Boolean),
+   ```
+
+#### ❌ AVOID
+
+1. **Circular dependencies between layers**:
+   ```
+   layers/blog → depends on → layers/shop  ❌
+   layers/shop → depends on → layers/blog  ❌
+   ```
+
+2. **Duplicating code**:
+   - If a component is used in multiple layers → put it in base
+
+3. **Too many layers**:
+   - Start with few layers
+   - Split only when necessary
+
+4. **Mixing business domains**:
+   - One layer = one coherent domain
+
+### Layer Architecture Examples
+
+#### Small Project (2-3 domains)
+```
+layers/
+├── base/      # CD components, stores, plugins
+├── site/      # Layouts, navigation (optional for small project)
+├── blog/      # Articles, categories
+└── contact/   # Form, map
+```
+
+#### Medium Project (4-6 domains)
+```
+layers/
+├── base/      # CD components, stores, plugins
+├── site/      # Layouts, navbar, sidebar, footer
+├── auth/      # Login, register, profile
+├── blog/      # Articles, comments
+├── shop/      # Products, cart
+└── admin/     # Dashboard, management
+```
+
+#### Large Project (7+ domains)
+```
+layers/
+├── base/          # CD components, stores, plugins
+├── site/          # Layouts, navigation, footer
+├── auth/          # Authentication
+├── user/          # User profile
+├── blog/          # Blog
+├── shop/          # E-commerce
+│   ├── products/  # Can also be a sub-layer
+│   └── cart/
+├── admin/         # Dashboard, management
+└── analytics/     # Statistics
+```
+
+### Layer Routing
+
+Pages in layers are automatically added to routing:
+
+```
+layers/demo/pages/index.vue        → /demo
+layers/demo/pages/dates.vue        → /demo/dates
+layers/blog/pages/index.vue        → /blog
+layers/blog/pages/[slug].vue       → /blog/:slug
+```
+
+**Note**: The layer name is NOT automatically prefixed to routes. Organize files accordingly.
+
+### Imports in Layers
+
+```typescript
+// ✅ CD components (base layer) are available everywhere
+<CDButton label="Save" />
+
+// ✅ Base layer composables are auto-imported
+const toast = useCustomToast();
+
+// ✅ Import from another file in the same layer
+import { myHelper } from '../utils/helpers';
+
+// ❌ DO NOT import from another business layer
+import { BlogCard } from '../../blog/components/BlogCard.vue'; // ❌
+
+// ✅ Instead, move the component to base if shared
+```
+
+### Layer Resources
+
+- [Nuxt Layers Docs](https://nuxt.com/docs/getting-started/layers)
+- [Nuxt Layers - Complete Article](https://davestewart.co.uk/blog/nuxt-layers/)
+- [Authoring Nuxt Layers](https://nuxt.com/docs/guide/going-further/layers)
+
+## Nuxt 4 Best Practices
+
+### Root File Structure
+```
+app/
+├── assets/css/          # Global styles with @theme for Tailwind v4
+├── components/          # Non-layer global components (rare)
+├── composables/         # Global composables (rare)
+├── pages/               # Root pages
+└── public/              # Static files
+```
+
+**Note**: Most code should be in layers, not at the root.
+- **Stores** → `layers/base/stores/`
+- **Plugins** → `layers/base/plugins/`
+- **CD Components** → `layers/base/components/CD/`
+- **Layouts** → `layers/site/layouts/`
+- **Navigation** → `layers/site/components/Site/`
+
+### Composition API
+- **ALWAYS** use `<script setup lang="ts">`
+- **DO NOT** use Options API
+- Use `defineProps`, `defineEmits`, `defineExpose`
+- Prefer `computed`, `ref`, `reactive` for reactivity
+
+### TypeScript
+- Define interfaces for all props
+- Type all functions and variables
+- Use `withDefaults` for prop default values
+
+Example:
+```typescript
+interface Props {
+  modelValue?: string;
+  label?: string;
+  required?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: "",
+  label: "",
+  required: false,
+});
+```
+
+## Tailwind CSS v4
+
+### CSS-first Configuration
+- Configuration is done in `assets/css/main.css` with `@theme`
+- **DO NOT** create a `tailwind.config.js`
+- Use CSS variables for custom colors
+
+Example:
+```css
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --color-primary-50: #fdf3f3;
+  --color-primary-500: #e44f4f;
+  --color-primary-900: #792323;
+}
+```
+
+### Utility Classes
+- Prefer native Tailwind classes
+- Avoid inline styles except in exceptional cases
+- Use `@apply` sparingly in components
+
+## State Management
+
+### Pinia with Persistence
+- Create stores in `layers/base/stores/`
+- Use `@pinia-plugin-persistedstate/nuxt` for persistence (configured in base layer)
+- Name stores explicitly (e.g., `useAuthStore`, `useUserStore`)
+
+Example:
+```typescript
+export const useAuthStore = defineStore('auth', {
+  state: () => ({
+    user: null,
+    isAuthenticated: false,
+  }),
+
+  actions: {
+    async login(credentials) {
+      // ...
+    }
+  },
+
+  persist: true, // Enable persistence
+});
+```
+
+## API and Composables
+
+### Composables
+- Prefix with `use` (e.g., `useAuth`, `useCustomToast`)
+- One composable = one responsibility
+- Export reusable functions
+
+### API Calls
+- Use `$fetch` or `useFetch` from Nuxt
+- Centralize calls in `utils/repository/`
+- Handle errors consistently
+
+## Accessibility (a11y)
+
+- Use appropriate ARIA attributes
+- Ensure keyboard navigation
+- Sufficient color contrast (WCAG AA minimum)
+- Descriptive labels for forms
+- Nuxt UI v4 components (Reka UI) handle accessibility by default
+
+## Performance
+
+- Lazy load heavy components with `<LazyComponent>`
+- Use `v-once` for static content
+- Optimize images with `<NuxtImg>`
+- Automatic code splitting per page
+
+## Naming Conventions
+
+- **Files**: PascalCase for components (e.g., `Button.vue`)
+- **Variables/functions**: camelCase (e.g., `userName`, `handleClick`)
+- **Constants**: UPPER_SNAKE_CASE (e.g., `API_BASE_URL`)
+- **Types/Interfaces**: PascalCase with I prefix for interfaces (e.g., `IUser`)
+- **CSS classes**: kebab-case (but prefer Tailwind)
+
+## Git and Versioning
+
+- Commits in English, descriptive and atomic
+- Conventional prefixes:
+  - `feat:` for new features
+  - `fix:` for bug fixes
+  - `refactor:` for refactoring
+  - `docs:` for documentation
+  - `style:` for formatting
+  - `test:` for tests
+  - `chore:` for maintenance tasks
+
+## Checklist for New Component
+
+- [ ] Uses `<script setup lang="ts">`
+- [ ] Props typed with interface
+- [ ] Tailwind classes for styling
+- [ ] Accessible (ARIA, keyboard navigation)
+- [ ] Responsive (mobile-first)
+- [ ] Composable if reusable logic
+- [ ] Document complex props with JSDoc
+- [ ] Visually tested in light and dark mode
+
+## Resources
+
+- [Nuxt 4 Docs](https://nuxt.com/docs)
+- [Nuxt UI v4 Docs](https://ui.nuxt.com/docs)
+- [Tailwind CSS v4 Docs](https://tailwindcss.com/docs)
+- [Vue 3 Docs](https://vuejs.org/)
+- [Reka UI (Nuxt UI base)](https://reka-ui.com/)

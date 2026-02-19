@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AndroidManifest.xml - Android application configuration
+
+  This manifest is pre-configured for Capacitor mobile app with push notifications.
+  Full project initialization requires running 'npx cap add android' after npm install.
+
+  IMPORTANT: After running 'npx cap add android', Capacitor will generate a complete
+  AndroidManifest.xml. You may need to merge these permissions into the generated file
+  if they are not automatically included.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.yourcompany.nuxtapp">
+
+    <!-- ==================== Internet Permissions ==================== -->
+    <!-- Required for API calls to backend -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- ==================== Push Notification Permissions ==================== -->
+    <!-- Required for push notifications on Android 13+ (API level 33+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Required for FCM to receive messages -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Required for notification vibration -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Required for keeping device awake during notification processing -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- ==================== Network State Permissions ==================== -->
+    <!-- Used for checking network connectivity -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
+
+        <!-- Main Activity - Capacitor entry point -->
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Deep link support (optional - for future enhancement) -->
+            <!--
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="yourapp.com" />
+            </intent-filter>
+            -->
+        </activity>
+
+        <!-- Firebase Cloud Messaging Service -->
+        <!-- This is auto-configured by @capacitor/push-notifications -->
+        <service
+            android:name="com.google.firebase.messaging.FirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Push notification channel configuration (Android 8.0+) -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="default_channel" />
+
+        <!-- Notification icon color -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/colorPrimary" />
+
+        <!-- Boot receiver for push notifications -->
+        <receiver
+            android:name="com.google.firebase.iid.FirebaseInstanceIdReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Capacitor Plugins Provider -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+    </application>
+
+</manifest>

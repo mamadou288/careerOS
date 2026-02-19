@@ -1,0 +1,243 @@
+# E2E Testing Docker Compose - Django + Nuxt Full Stack
+# Run with: docker compose -f docker-compose.e2e.yml up --build
+# Used for isolated end-to-end testing with Playwright
+
+name: monorepo-e2e-test
+
+services:
+  # ===========================================
+  # DATABASE SERVICES
+  # ===========================================
+  db:
+    image: postgres:14
+    container_name: e2e_db
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      - POSTGRES_DB=e2e_test_db
+      - POSTGRES_USER=e2e_user
+      - POSTGRES_PASSWORD=e2e_password
+    volumes:
+      - e2e_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U e2e_user -d e2e_test_db",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - e2e_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: e2e_redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    command: redis-server --appendonly yes --requirepass e2e_password
+    volumes:
+      - e2e_redis_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "redis-cli",
+          "-a",
+          "e2e_password",
+          "ping",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - e2e_network
+
+  # ===========================================
+  # EMAIL SERVICE (MailHog)
+  # ===========================================
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: e2e_mailhog
+    restart: unless-stopped
+    ports:
+      - "8025:8025"  # Web UI
+      - "1025:1025"  # SMTP
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--spider",
+          "-q",
+          "http://localhost:8025/api/v2/messages",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - e2e_network
+
+  # ===========================================
+  # BACKEND SERVICES (Django)
+  # ===========================================
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: e2e_backend
+    restart: unless-stopped
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./apps/backend:/app
+      - e2e_backend_static:/app/staticfiles
+      - e2e_backend_media:/app/media
+    ports:
+      - "8001:8000"
+    environment:
+      # Application settings
+      - DEBUG=True
+      - PORT=8000
+      - DJANGO_SETTINGS_MODULE=app.settings
+      - ENVIRONMENT=test
+      # Database configuration (use Docker service names)
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      - POSTGRESQL_DBNAME=e2e_test_db
+      - POSTGRESQL_USER=e2e_user
+      - POSTGRESQL_PASSWORD=e2e_password
+      # Redis configuration (use Docker service names)
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=e2e_password
+      # Email configuration (MailHog)
+      - EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+      - EMAIL_HOST=mailhog
+      - EMAIL_PORT=1025
+      - EMAIL_USE_TLS=False
+      - EMAIL_USE_SSL=False
+      - DEFAULT_FROM_EMAIL=test@example.com
+      # Application settings for E2E testing
+      - APP_ALLOW_OPEN_REGISTRATION=True
+      - APP_REQUIRE_EMAIL_VERIFICATION=True
+      - APP_SEND_EMAILS_IN_DEV=True
+      # Frontend URL for CORS
+      - FRONTEND_URL=http://localhost:3000
+      # Token settings
+      - TOKEN_ACCESS_LIFETIME_SECONDS=3600
+      - TOKEN_REFRESH_LIFETIME_SECONDS=86400
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailhog:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -f http://localhost:8000/api/schema/ || exit 1",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - e2e_network
+
+  celery:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: e2e_celery
+    restart: unless-stopped
+    command: celery -A app worker -l info
+    volumes:
+      - ./apps/backend:/app
+      - e2e_backend_media:/app/media
+    environment:
+      - DJANGO_SETTINGS_MODULE=app.settings
+      - ENVIRONMENT=test
+      # Database configuration
+      - POSTGRESQL_HOST=db
+      - POSTGRESQL_PORT=5432
+      - POSTGRESQL_DBNAME=e2e_test_db
+      - POSTGRESQL_USER=e2e_user
+      - POSTGRESQL_PASSWORD=e2e_password
+      # Redis configuration
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=e2e_password
+      # Email configuration (MailHog)
+      - EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+      - EMAIL_HOST=mailhog
+      - EMAIL_PORT=1025
+      - EMAIL_USE_TLS=False
+      - EMAIL_USE_SSL=False
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailhog:
+        condition: service_healthy
+    networks:
+      - e2e_network
+
+  # ===========================================
+  # FRONTEND SERVICE (Nuxt)
+  # ===========================================
+  frontend:
+    build:
+      context: ./apps/frontend
+      dockerfile: Dockerfile
+    container_name: e2e_frontend
+    restart: unless-stopped
+    command: npm run dev
+    volumes:
+      - ./apps/frontend:/app
+      - /app/node_modules
+      - /app/.nuxt
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      # API backend URL (use Docker service name)
+      - BASE_URL=http://backend:8000/api
+      - NUXT_BASE_URL=http://backend:8000/api
+      # Host to bind to inside container
+      - HOST=0.0.0.0
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -f http://localhost:3000 || exit 1",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - e2e_network
+
+volumes:
+  e2e_postgres_data:
+  e2e_redis_data:
+  e2e_backend_static:
+  e2e_backend_media:
+
+networks:
+  e2e_network:
+    driver: bridge

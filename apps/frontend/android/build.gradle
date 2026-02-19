@@ -1,0 +1,36 @@
+/**
+ * Android Project-Level Build Configuration
+ *
+ * This is the project-level build.gradle that configures the build environment
+ * for the entire Android project. It includes the Google Services plugin classpath
+ * required for Firebase integration.
+ *
+ * NOTE: Full project initialization requires running 'npx cap add android' after npm install.
+ * This file provides pre-configuration for Firebase Cloud Messaging.
+ */
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.2.0'
+
+        // Google Services plugin for Firebase
+        // Required for google-services.json processing
+        classpath 'com.google.gms:google-services:4.4.0'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+// Clean task for removing build artifacts
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

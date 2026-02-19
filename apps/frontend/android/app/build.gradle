@@ -1,0 +1,95 @@
+/**
+ * Android App Build Configuration
+ *
+ * This build.gradle is pre-configured for Capacitor mobile app with Firebase Cloud Messaging
+ * for push notifications. Full project initialization requires running 'npx cap add android'
+ * after npm install, which may regenerate this file. Merge Firebase configuration if needed.
+ *
+ * Firebase Integration:
+ * - google-services.json must be placed in this directory (android/app/)
+ * - Download from Firebase Console > Project Settings > Your Apps > Android
+ */
+
+apply plugin: 'com.android.application'
+apply plugin: 'com.google.gms.google-services'
+
+android {
+    namespace "com.yourcompany.nuxtapp"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.yourcompany.nuxtapp"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
+            // Uncomment and configure for release signing
+            // signingConfig signingConfigs.release
+        }
+
+        debug {
+            debuggable true
+        }
+    }
+
+    // Signing config for release builds (uncomment and configure for production)
+    // signingConfigs {
+    //     release {
+    //         storeFile file("release.keystore")
+    //         storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
+    //         keyAlias System.getenv("KEY_ALIAS") ?: ""
+    //         keyPassword System.getenv("KEY_PASSWORD") ?: ""
+    //     }
+    // }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        viewBinding true
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    // AndroidX Core Libraries
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+
+    // Capacitor Core (version managed by Capacitor CLI)
+    implementation project(':capacitor-android')
+
+    // Firebase BOM (Bill of Materials) - manages Firebase versions
+    implementation platform('com.google.firebase:firebase-bom:32.7.0')
+
+    // Firebase Cloud Messaging for push notifications
+    implementation 'com.google.firebase:firebase-messaging'
+
+    // Firebase Analytics (optional but recommended)
+    implementation 'com.google.firebase:firebase-analytics'
+
+    // Testing dependencies
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+}
+
+// Apply Capacitor plugins configuration
+apply from: 'capacitor.build.gradle'
